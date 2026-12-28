@@ -165,12 +165,12 @@ h1 em{font-style:normal;color:var(--accent)}
 
 [data-theme="escritorio"]{--bg:radial-gradient(90% 60% at 12% -10%,#0C2019 0%,#070B0A 45%,#050706 100%);--card:#0E1512;--line:rgba(53,240,176,.12);--ink:#E8F6EF;--muted:#8CA79B;--muted2:#5A6F66;--accent:#35F0B0;--accent2:#35F0B0;--nav:rgba(8,12,11,.92);--navline:rgba(53,240,176,.14);--shadow:0 24px 60px -34px rgba(0,0,0,.95)}
 @media (min-width:1024px){
-  .app{max-width:1440px;margin:0 auto;padding:0 34px 100px}
+  .app{max-width:1440px;margin:0 auto;padding:0 34px 74px}
   .top{max-width:1440px;margin:0 auto;padding:20px 34px 6px}
   .brand{font-size:17px}
-  .view.on{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;align-items:start;padding-top:2px}
+  .view.on{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:start;padding-top:2px}
   .view.on>.hello{grid-column:1/-1;margin:0 0 2px}
-  .view.on>.hello h1{font-size:36px;letter-spacing:-1.2px}
+  .view.on>.hello h1{font-size:30px;letter-spacing:-1px}
   .view.on>.hello .sub{font-size:14px}
   .view.on>#kpis{grid-column:1/-1;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:0}
   .view.on>.note{grid-column:1/-1;margin:4px 0 0}
@@ -180,20 +180,30 @@ h1 em{font-style:normal;color:var(--accent)}
   .card.c-year{grid-column:span 3}
 
   #v-ajustes.on #themes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-  .bars{height:150px}
+  .bars{height:104px}
   .hello{padding:2px 0 8px}
   .view.on{padding:0}
-  .kpi{padding:11px 14px}
-  .kpi .v{font-size:24px}
-  .mailrow{padding:9px 16px}
+  .kpi{padding:9px 14px}
+  .kpi .v{font-size:22px}
+  .mailrow{padding:8px 16px}
   .chead{padding:12px 16px 6px}
   .hstrip .hdot{width:15px;height:15px}
   .hstrip{gap:7px}
-  .hrow{padding:12px 0}
+  .hrow{padding:7px 16px}
+  .hrow.hsub{padding:5px 16px 5px 44px}
+  .hrow.hsub .hname{font-size:13.5px}
+  .top{padding-bottom:12px}
+  .hello{padding:6px 0 6px}
+  .approval.done{align-items:center}
+  .apok{background:var(--accent);color:#06120D;font-weight:600;font-size:12px;padding:5px 10px;border-radius:999px}
   .ymonth{min-width:0}
   #year{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 14px}
   #year .ydays{grid-template-columns:repeat(7,11px);gap:3px;justify-content:start}
   #year .ycell{width:11px;height:11px;aspect-ratio:auto;margin:0}
+  #v-panel.on>.card.c-bars-mini{grid-column:1/3;grid-row:3}
+  #v-panel.on>.card.c-hmini{grid-column:3/5;grid-row:3}
+  #v-panel.on>.card.c-mail-mini{grid-column:1/3;grid-row:4}
+  #v-panel.on>.card.c-ok-mini{grid-column:3/5;grid-row:4}
   .card.c-hlist{grid-column:span 1}
   .card.c-year{grid-column:span 3}
   .tabbar{left:50%;right:auto;transform:translateX(-50%);bottom:16px;width:auto;max-width:none;border-radius:18px;border:1px solid var(--navline);padding:6px 10px;gap:2px;box-shadow:0 18px 40px -24px rgba(0,0,0,.8)}
@@ -320,7 +330,7 @@ var DATA = null;
 var FALLBACK = null;
 var TEST = /(^|[?&])prueba=1/.test(location.search);
 var THEME_KEY = 'panel-theme', HABIT_KEY = 'panel-habits.v2';
-var APPROVAL = { item: 'actualizar-cada-noche', title: 'Actualizar los datos cada noche', desc: 'El panel es una foto del 28 dic. Si quieres, lo vuelvo a leer cada noche y lo dejo al día.' };
+var APPROVAL = { item: 'actualizar-cada-noche', active: true, title: 'Actualización nocturna activada', desc: 'Cada noche vuelvo a leer YouTube Studio y tus correos y dejo el panel al día. La próxima, a las 23:00.' };
 
 function fmt(n) { return n.toLocaleString('es-ES'); }
 function $(id) { return document.getElementById(id); }
@@ -420,15 +430,24 @@ function renderHabits() {
 
     var mini = $('hmini');
     if (mini) {
-        mini.innerHTML = DATA.habits.slice(0, 3).map(function (h) {
+        mini.innerHTML = DATA.habits.map(function (h) {
             var on = isDone(h, DATA.today);
             var s = streak(h);
-            return '<div class="hrow"><button class="hcheck' + (on ? ' on' : '') + '" data-habit-mini="' + h.id + '" aria-pressed="' + on + '"></button>' +
+            var row = '<div class="hrow"><button class="hcheck' + (on ? ' on' : '') + '" data-habit-mini="' + h.id + '" aria-pressed="' + on + '"></button>' +
                 '<span class="hname">' + h.name + (s > 1 ? '<span class="hhint">racha ' + s + '</span>' : '') + '</span></div>';
+            if (!h.subs || !h.subs.length) return row;
+            return row + h.subs.map(function (x) {
+                var so = has(x.id, DATA.today);
+                return '<div class="hrow hsub"><button class="hcheck' + (so ? ' on' : '') + '" data-habit-mini="' + x.id + '" aria-pressed="' + so + '"></button><span class="hname">' + x.name + '</span></div>';
+            }).join('');
         }).join('') + '<div class="toprow"><div class="topline"><span class="topt">' + done + ' de ' + DATA.habits.length + ' hechos hoy</span><b>' + Math.round(done / DATA.habits.length * 100) + ' %</b></div>' +
             '<div class="topbar"><span style="width:' + Math.round(done / DATA.habits.length * 100) + '%"></span></div></div>';
         Array.prototype.forEach.call(mini.querySelectorAll('[data-habit-mini]'), function (b) {
-            b.addEventListener('click', function () { toggle(b.dataset.habitMini); });
+            b.addEventListener('click', function () {
+                var id = b.dataset.habitMini;
+                var h = DATA.habits.filter(function (x) { return x.id === id; })[0];
+                if (h && h.subs && h.subs.length) toggleGroup(h); else toggle(id);
+            });
         });
     }
 
@@ -541,6 +560,10 @@ function renderKpis() {
 /* ---------- owner answer by email ---------- */
 
 function approvalBlock() {
+    if (APPROVAL.active) {
+        return '<div class="approval done"><div class="apmain"><div class="aptitle">' + APPROVAL.title + '</div><div class="apdesc">' + APPROVAL.desc + '</div></div>' +
+            '<span class="apok">Activada</span></div>';
+    }
     return '<div class="approval"><div class="apmain"><div class="aptitle">' + APPROVAL.title + '</div><div class="apdesc">' + APPROVAL.desc + '</div></div>' +
         '<div class="apbtns"><button class="yes" data-answer="yes">Sí, actualízalo</button><button class="no" data-answer="no">No, ya te lo pediré</button></div>' +
         '<p class="apstatus" role="status"></p></div>';
@@ -605,7 +628,7 @@ function renderAll() {
     if ($('greet')) $('greet').innerHTML = greet + ', <em>Nil</em>';
     if ($('datechip')) $('datechip').textContent = DATA.date;
     if ($('datos')) $('datos').textContent = 'DatoShok y correo leídos el ' + DATA.checked + '. Este panel es una foto de ese momento: para ver cifras nuevas hay que volver a generarlo.';
-    if ($('foot-panel')) $('foot-panel').textContent = 'Datos leídos de YouTube Studio y de tus correos el ' + DATA.checked + '. El panel no cambia nada por su cuenta.';
+    if ($('foot-panel')) $('foot-panel').textContent = 'Datos leídos de YouTube Studio y de tus correos el ' + DATA.checked + '. Cada noche se vuelven a leer solos.';
     renderKpis();
     renderBars();
     renderMails();
