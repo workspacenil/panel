@@ -1,0 +1,14 @@
+{
+  "v": 1,
+  "alg": "RSA-OAEP-2048+SHA-256",
+  "jwk": {
+    "key_ops": [
+      "encrypt"
+    ],
+    "ext": true,
+    "alg": "RSA-OAEP-256",
+    "kty": "RSA",
+    "n": "pqP1nexfLbfxSRMxNOahg5_SayzHYeI_abG7wPBYm2RztgtFZ864CEMl8jXJreC8RJGkHGj2_3IHXzbTFag5dJrqNVvpWwCLc1zd9cgfdeqSs7AFwzNTmn7DFVGx90z8UmWzZjVzCY2L8qF-EWdmp68DChEn2HLmF1_VJiEo1b5hH6ugDXRPaWH5p7k7GvPNkQ6xT3nObGHYOMFwy5ruDyM1gl7O-BY0FLmdeCQWEdeeybHebNykLlKZGKtu1U5v49YEzCeanK2eGxwBKZ_AQw3GMxIdkpAkGGYBp3Q-3GkPHpS1MXl0MsQEjkvnduweGQSScikXMV4QXKyoOxbFmQ",
+    "e": "AQAB"
+  }
+}
