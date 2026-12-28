@@ -164,6 +164,8 @@ h1 em{font-style:normal;color:var(--accent)}
 #lock .lockerr{min-height:18px;margin:10px 0 0;font-size:13px;color:#c0392b}
 
 [data-theme="escritorio"]{--bg:radial-gradient(90% 60% at 12% -10%,#0C2019 0%,#070B0A 45%,#050706 100%);--card:#0E1512;--line:rgba(53,240,176,.12);--ink:#E8F6EF;--muted:#8CA79B;--muted2:#5A6F66;--accent:#35F0B0;--accent2:#35F0B0;--nav:rgba(8,12,11,.92);--navline:rgba(53,240,176,.14);--shadow:0 24px 60px -34px rgba(0,0,0,.95)}
+.approval.done{align-items:center;gap:12px}
+.apok{background:var(--accent);color:#06120D;font-weight:600;font-size:12px;padding:5px 10px;border-radius:999px;white-space:nowrap}
 @media (min-width:1024px){
   .app{max-width:1440px;margin:0 auto;padding:0 34px 74px}
   .top{max-width:1440px;margin:0 auto;padding:20px 34px 6px}
@@ -194,8 +196,6 @@ h1 em{font-style:normal;color:var(--accent)}
   .hrow.hsub .hname{font-size:13.5px}
   .top{padding-bottom:12px}
   .hello{padding:6px 0 6px}
-  .approval.done{align-items:center}
-  .apok{background:var(--accent);color:#06120D;font-weight:600;font-size:12px;padding:5px 10px;border-radius:999px}
   .ymonth{min-width:0}
   #year{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 14px}
   #year .ydays{grid-template-columns:repeat(7,11px);gap:3px;justify-content:start}
@@ -305,7 +305,7 @@ h1 em{font-style:normal;color:var(--accent)}
   <section class="view" id="v-ok">
     <div class="hello"><div><h1>Pendiente de tu OK</h1><p class="sub">Cualquier cosa que te proponga aparece aquí.</p></div></div>
     <div class="card" id="ok-full"></div>
-    <p class="note" style="margin-top:12px">El Sí y el No me mandan un correo solos. No tienes que escribir nada ni abrir WhatsApp.</p>
+    <p class="note" style="margin-top:12px">Cuando algo necesite tu OK aparecerá aquí. El Sí y el No te abren WhatsApp con la respuesta escrita.</p>
   </section>
 
   <section class="view" id="v-ajustes">
