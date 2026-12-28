@@ -162,6 +162,8 @@ h1 em{font-style:normal;color:var(--accent)}
 #lock button:active{transform:scale(.99)}
 #lockform.busy button{opacity:.6}
 #lock .lockerr{min-height:18px;margin:10px 0 0;font-size:13px;color:#c0392b}
+.hrow.hsub{padding-left:36px}
+.hrow.hsub .hname{font-size:14px;opacity:.85}
 </style>
 </head>
 <body>
@@ -309,6 +311,7 @@ function loadHabits() {
     var raw = store(HABIT_KEY);
     if (raw) { try { hstate = JSON.parse(raw) || {}; } catch (e) { hstate = null; } }
     if (!hstate) hstate = JSON.parse(JSON.stringify(DATA.seed || {}));
+    if (hstate.entreno && !hstate.ejercicio) { hstate.ejercicio = hstate.entreno.slice(); saveHabits(); }
 }
 function has(id, day) { return (hstate[id] || []).indexOf(day) > -1; }
 function saveHabits() { store(HABIT_KEY, JSON.stringify(hstate)); }
@@ -321,10 +324,21 @@ function toggle(id) {
     renderHabits();
     renderYear();
 }
-function doneOn(day) { return DATA.habits.filter(function (h) { return has(h.id, day); }).length; }
+function isDone(h, day) { if (h.subs && h.subs.length) return h.subs.every(function (x) { return has(x.id, day); }); return has(h.id, day); }
+function toggleGroup(h) {
+    var all = h.subs.every(function (x) { return has(x.id, DATA.today); });
+    h.subs.forEach(function (x) {
+        var a = (hstate[x.id] || []).slice(); var i = a.indexOf(DATA.today);
+        if (all && i > -1) a.splice(i, 1);
+        if (!all && i === -1) a.push(DATA.today);
+        hstate[x.id] = a;
+    });
+    saveHabits(); renderHabits(); renderYear();
+}
+function doneOn(day) { return DATA.habits.filter(function (h) { return isDone(h, day); }).length; }
 function streak(h) {
     var n = 0;
-    for (var i = DATA.days.length - 1; i >= 0; i--) { if (has(h.id, DATA.days[i])) n++; else break; }
+    for (var i = DATA.days.length - 1; i >= 0; i--) { if (isDone(h, DATA.days[i])) n++; else break; }
     return n;
 }
 
@@ -338,22 +352,32 @@ function renderHabits() {
     var list = $('hlist');
     if (list) {
         list.innerHTML = DATA.habits.map(function (h) {
-            var on = has(h.id, DATA.today);
+            var on = isDone(h, DATA.today);
             var s = streak(h);
-            var routine = h.routine ? '<div class="hroutine"><b>' + h.routine.title + '</b>' + h.routine.items.map(function (x) { return '<span>' + x + '</span>'; }).join('') + '</div>' : '';
-            return '<div class="hrow"><button class="hcheck' + (on ? ' on' : '') + '" data-habit="' + h.id + '" aria-pressed="' + on + '" aria-label="' + h.name + (on ? ', hecho hoy' : ', sin marcar') + '"></button>' +
-                '<span class="hname">' + h.name + (h.hint || s > 1 ? '<span class="hhint">' + h.hint + (s > 1 ? (h.hint ? ' · ' : '') + 'racha ' + s : '') + '</span>' : '') + '</span>' +
-                '<span class="hstrip">' + DATA.days.map(function (d) { return '<i class="hdot' + (has(h.id, d) ? ' on' : '') + '"></i>'; }).join('') + '</span></div>' + routine;
+            var hint = h.hint || (s > 1 ? 'racha ' + s : '');
+            var row = '<div class="hrow"><button class="hcheck' + (on ? ' on' : '') + '" data-habit="' + h.id + '" aria-pressed="' + on + '" aria-label="' + h.name + (on ? ', hecho hoy' : ', sin marcar') + '"></button>' +
+                '<span class="hname">' + h.name + (hint ? '<span class="hhint">' + hint + '</span>' : '') + '</span>' +
+                '<span class="hstrip">' + DATA.days.map(function (d) { return '<i class="hdot' + (isDone(h, d) ? ' on' : '') + '"></i>'; }).join('') + '</span></div>';
+            if (!h.subs || !h.subs.length) return row;
+            return row + h.subs.map(function (x) {
+                var so = has(x.id, DATA.today);
+                return '<div class="hrow hsub"><button class="hcheck' + (so ? ' on' : '') + '" data-habit="' + x.id + '" aria-pressed="' + so + '" aria-label="' + x.name + (so ? ', hecho hoy' : ', sin marcar') + '"></button>' +
+                    '<span class="hname">' + x.name + '</span></div>';
+            }).join('');
         }).join('');
         Array.prototype.forEach.call(list.querySelectorAll('[data-habit]'), function (b) {
-            b.addEventListener('click', function () { toggle(b.dataset.habit); });
+            b.addEventListener('click', function () {
+                var id = b.dataset.habit;
+                var h = DATA.habits.filter(function (x) { return x.id === id; })[0];
+                if (h && h.subs && h.subs.length) toggleGroup(h); else toggle(id);
+            });
         });
     }
 
     var mini = $('hmini');
     if (mini) {
         mini.innerHTML = DATA.habits.slice(0, 3).map(function (h) {
-            var on = has(h.id, DATA.today);
+            var on = isDone(h, DATA.today);
             var s = streak(h);
             return '<div class="hrow"><button class="hcheck' + (on ? ' on' : '') + '" data-habit-mini="' + h.id + '" aria-pressed="' + on + '"></button>' +
                 '<span class="hname">' + h.name + (s > 1 ? '<span class="hhint">racha ' + s + '</span>' : '') + '</span></div>';
@@ -367,7 +391,7 @@ function renderHabits() {
     var an = $('hanalysis');
     if (an) {
         an.innerHTML = DATA.habits.map(function (h) {
-            var n = DATA.days.filter(function (d) { return has(h.id, d); }).length;
+            var n = DATA.days.filter(function (d) { return isDone(h, d); }).length;
             var p = Math.round(n / DATA.days.length * 100);
             return '<div class="abar"><div class="abtop"><span>' + h.name + '</span><b>' + p + '%</b></div><div class="atrack"><span style="width:' + p + '%"></span></div></div>';
         }).join('');
