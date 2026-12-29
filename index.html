@@ -596,6 +596,7 @@ function applyState(s) {
 }
 
 /* ---------- Google (opcional, apagado hasta configurarlo) ---------- */
+var ACCOUNTS = { main: ['sync', 'mail', 'calendar'], yt: ['youtube'] };
 var SCOPES = {
   sync: ['https://www.googleapis.com/auth/drive.appdata'],
   mail: ['https://www.googleapis.com/auth/gmail.modify'],
@@ -603,37 +604,53 @@ var SCOPES = {
   calendar: ['https://www.googleapis.com/auth/calendar.events.readonly']
 };
 var G = {
-  token: null, scope: '', expires: 0, mails: null, events: [], yt: null, ytError: '', status: 'local', at: null, timer: null, busy: false, again: false,
+  tok: {}, mails: null, events: [], yt: null, ytError: '', status: 'local', at: null, timer: null, busy: false, again: false,
   cfg: function () { var c = load('panel-google.v1', { use: { sync: true, mail: true, youtube: true, calendar: true } }); c.client = c.client || GOOGLE_CLIENT; return c; },
-  has: function (mod) { return !!this.token && Date.now() < this.expires && this.cfg().use[mod] && SCOPES[mod].slice(0, mod === 'youtube' ? 2 : 1).every(function (s) { return G.scope.indexOf(s) > -1; }); },
-  restore: function () { try { var t = JSON.parse(sessionStorage.getItem('panel-gtoken')); if (t && t.expires > Date.now()) { this.token = t.token; this.scope = t.scope; this.expires = t.expires; this.refresh(); } } catch (e) {} this.status = this.token ? this.status : this.cfg().client ? 'expired' : 'local'; },
+  /* dos cuentas: «main» (correo, agenda, sincronización) y «yt» (solo el canal) */
+  live: function (acc) { var t = this.tok[acc]; return !!t && Date.now() < t.expires; },
+  keep: function () { try { sessionStorage.setItem('panel-gtoken.v2', JSON.stringify(this.tok)); } catch (e) {} },
+  has: function (mod) {
+    var acc = mod === 'youtube' ? 'yt' : 'main';
+    if (!this.live(acc) || !this.cfg().use[mod]) return false;
+    var scope = this.tok[acc].scope;
+    return SCOPES[mod].slice(0, mod === 'youtube' ? 2 : 1).every(function (s) { return scope.indexOf(s) > -1; });
+  },
+  restore: function () {
+    try { this.tok = JSON.parse(sessionStorage.getItem('panel-gtoken.v2')) || {}; } catch (e) { this.tok = {}; }
+    this.status = this.live('main') ? this.status : this.cfg().client ? 'expired' : 'local';
+    if (this.live('main') || this.live('yt')) this.refresh();
+  },
   loadLib: function () {
     return new Promise(function (ok, ko) {
       if (window.google && google.accounts) return ok();
       var s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.onload = ok; s.onerror = function () { s.remove(); ko(new Error('No se ha podido cargar el acceso de Google.')); }; document.head.appendChild(s);
     });
   },
-  connect: async function () {
+  connect: async function (acc) {
     var c = this.cfg(), scopes = [];
     if (!c.client) return toast('Primero pega tu ID de cliente de Google.');
-    Object.keys(SCOPES).forEach(function (k) { if (c.use[k]) scopes = scopes.concat(SCOPES[k]); });
-    if (!scopes.length) return toast('Elige al menos un servicio.');
+    ACCOUNTS[acc].forEach(function (k) { if (c.use[k]) scopes = scopes.concat(SCOPES[k]); });
+    if (!scopes.length) return toast('Marca al menos un servicio de esa cuenta.');
+    var hint = acc === 'main' ? store('panel-google-hint') : null;  /* solo se guarda en este dispositivo */
     try {
       await this.loadLib();
-      google.accounts.oauth2.initTokenClient({ client_id: c.client, scope: scopes.join(' '), callback: function (r) {
+      google.accounts.oauth2.initTokenClient({ client_id: c.client, scope: scopes.join(' '), include_granted_scopes: false, login_hint: hint || undefined, prompt: hint ? '' : 'select_account', callback: async function (r) {
         if (r.error) return toast('Google: ' + r.error);
-        G.token = r.access_token; G.scope = r.scope; G.expires = Date.now() + (r.expires_in - 60) * 1000;
-        try { sessionStorage.setItem('panel-gtoken', JSON.stringify({ token: G.token, scope: G.scope, expires: G.expires })); } catch (e) {}
-        G.refresh();
+        G.tok[acc] = { token: r.access_token, scope: r.scope, expires: Date.now() + (r.expires_in - 60) * 1000 };
+        G.keep();
+        await G.refresh();
+        if (acc === 'main' && G.has('mail')) G.api(G.gm + 'profile').then(function (p) { store('panel-google-hint', p.emailAddress); }).catch(function () {});
       }, error_callback: function () { toast('No se ha completado el acceso.'); } }).requestAccessToken();
     } catch (e) { toast(e.message); }
   },
-  disconnect: function () { this.token = null; this.expires = 0; this.mails = null; this.events = []; this.yt = null; this.ytError = ''; this.status = 'local'; try { sessionStorage.removeItem('panel-gtoken'); } catch (e) {} render(); },
+  disconnect: function () { this.tok = {}; this.mails = null; this.events = []; this.yt = null; this.ytError = ''; this.status = 'expired'; try { sessionStorage.removeItem('panel-gtoken.v2'); localStorage.removeItem('panel-google-hint'); } catch (e) {} render(); },
   api: async function (url, opt) {
-    if (!this.token || Date.now() >= this.expires) { this.status = 'expired'; paintSync(); throw new Error('La sesión ha caducado. Vuelve a conectar en Ajustes.'); }
+    var acc = /youtube/.test(url.split('?')[0]) ? 'yt' : 'main';
+    var lost = function () { if (acc === 'main') { G.status = 'expired'; paintSync(); } };
+    if (!this.live(acc)) { lost(); throw new Error('La sesión ha caducado. Vuelve a conectar en Ajustes.'); }
     opt = opt || {};
-    var r = await fetch(url, Object.assign({}, opt, { headers: Object.assign({ Authorization: 'Bearer ' + this.token }, opt.headers) }));
-    if (r.status === 401) { this.token = null; this.status = 'expired'; paintSync(); throw new Error('La sesión ha caducado.'); }
+    var r = await fetch(url, Object.assign({}, opt, { headers: Object.assign({ Authorization: 'Bearer ' + this.tok[acc].token }, opt.headers) }));
+    if (r.status === 401) { delete this.tok[acc]; this.keep(); lost(); throw new Error('La sesión ha caducado.'); }
     if (!r.ok) { var j = await r.json().catch(function () { return {}; }); throw new Error((j.error && j.error.message) || 'Error ' + r.status); }
     return r.status === 204 ? null : r.json();
   },
@@ -825,11 +842,16 @@ var VIEWS = {
   ajustes: function () {
     var c = G.cfg(), cur = document.documentElement.dataset.theme;
     var L = { sync: 'Sincronizar hábitos, tareas y agenda (Drive, carpeta privada de la app)', mail: 'Gmail: leer, responder, enviar y archivar', youtube: 'YouTube: estadísticas e ingresos', calendar: 'Calendar: ver tus eventos' };
+    var box = function (k) { return '<label class="row" style="cursor:pointer"><input type="checkbox" data-change="use" data-k="' + k + '"' + (c.use[k] ? ' checked' : '') + '><span class="grow small">' + L[k] + '</span></label>'; };
+    var account = function (acc, title, label) {
+      return '<div class="ch" style="margin:10px 0 2px"><h2>' + title + '</h2><span class="chip' + (G.live(acc) ? ' hot' : '') + '">' + (G.live(acc) ? 'Conectada' : 'Sin conectar') + '</span></div>' +
+        ACCOUNTS[acc].map(box).join('') + '<div class="acts"><button class="btn pri" data-act="gconnect" data-acc="' + acc + '">' + label + '</button></div>';
+    };
     return '<div class="grid">' + card('s7', 'Conexión con Google', '<span class="chip">' + esc(syncText()[1]) + '</span>',
-      '<label class="f">ID de cliente OAuth (no es una contraseña)<input type="text" data-change="client" value="' + esc(c.client) + '" placeholder="123…apps.googleusercontent.com" autocomplete="off" spellcheck="false"></label>' +
-      Object.keys(L).map(function (k) { return '<label class="row" style="cursor:pointer"><input type="checkbox" data-change="use" data-k="' + k + '"' + (c.use[k] ? ' checked' : '') + '><span class="grow small">' + L[k] + '</span></label>'; }).join('') +
-      '<div class="acts"><button class="btn pri" data-act="gconnect">Conectar</button><button class="btn" data-act="gsync"' + (G.has('sync') ? '' : ' disabled') + '>Sincronizar ahora</button><button class="btn" data-act="gout"' + (G.token ? '' : ' disabled') + '>Desconectar</button></div>' +
-      '<p class="note">Sin conectar, lo que marques se queda en este dispositivo. El acceso de Google dura una hora; después hay que pulsar Conectar otra vez.</p>') +
+      account('main', 'Cuenta principal', 'Conectar correo y agenda') + account('yt', 'Cuenta del canal', 'Conectar YouTube') +
+      '<div class="acts"><button class="btn" data-act="gsync"' + (G.has('sync') ? '' : ' disabled') + '>Sincronizar ahora</button><button class="btn" data-act="gout"' + (G.live('main') || G.live('yt') ? '' : ' disabled') + '>Desconectar</button></div>' +
+      '<p class="note">Usa la misma cuenta principal en todos los dispositivos para que se sincronicen. El acceso de Google dura una hora; después hay que pulsar Conectar otra vez.</p>' +
+      '<details class="small muted" style="margin-top:8px"><summary>Avanzado</summary><label class="f" style="margin-top:8px">ID de cliente OAuth (no es una contraseña)<input type="text" data-change="client" value="' + esc(c.client) + '" autocomplete="off" spellcheck="false"></label></details>') +
       card('s5', 'Datos', '', '<p class="small muted">YouTube y correo leídos el ' + esc(DATA.checked) + '.</p><p class="small muted" style="margin-top:6px">Puedes pasar hábitos, tareas y agenda entre dispositivos con una copia. Importar combina, no borra.</p>' +
         '<div class="acts"><button class="btn" data-act="export">Exportar copia</button><label class="btn">Importar copia<input type="file" accept=".json,application/json" data-change="import" hidden></label></div>') +
       card('s12', 'Estilo', '', '<div class="themes">' + THEMES.map(function (t) { return '<button class="theme' + (t[0] === cur ? ' on' : '') + '" data-act="theme" data-t="' + t[0] + '" aria-pressed="' + (t[0] === cur) + '"><span class="sw">' + t[2].map(function (x) { return '<i style="background:' + x + '"></i>'; }).join('') + '</span>' + t[1] + '</button>'; }).join('') + '</div>') + '</div>';
@@ -964,7 +986,7 @@ var ACT = {
   compose: function () { compose('', '', null); },
   answer: function (b) { askAnswer(b.dataset.a, b.closest('.approval')); },
   theme: function (b) { applyTheme(b.dataset.t); render(); },
-  gconnect: function () { G.connect(); },
+  gconnect: function (b) { G.connect(b.dataset.acc); },
   gsync: function () { G.refresh(); },
   gout: function () { G.disconnect(); },
   export: function () {
@@ -1060,7 +1082,7 @@ async function unlock(pass) {
   document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && DATA) { e.preventDefault(); searchDlg(); } });
   window.addEventListener('storage', function () { if (DATA) { loadHabits(); render(); } });
   window.addEventListener('online', function () { G.syncNow(); });
-  window.addEventListener('offline', function () { if (G.token) { G.status = 'offline'; paintSync(); } });
+  window.addEventListener('offline', function () { if (G.live('main')) { G.status = 'offline'; paintSync(); } });
   document.addEventListener('visibilitychange', function () { if (DATA && !document.hidden) { if (!$('dlg').open && !typing()) render(); G.syncNow(); } });
   var day = today();
   setInterval(function () { if (!DATA) return; if (today() !== day) { day = today(); render(); } tick(); }, 15000);
