@@ -242,6 +242,7 @@ var DATA = null;
 var TEST = /(^|[?&])prueba=1/.test(location.search);
 var THEME_KEY = 'panel-theme', HABIT_KEY = 'panel-habits.v2';           /* claves originales: no cambiar */
 var META_KEY = 'panel-sync-meta.v1', TASK_KEY = 'panel-tasks.v1', EVENT_KEY = 'panel-events.v1', FLAG_KEY = 'panel-mail-flags.v1';
+var GOOGLE_CLIENT = '16127537544-eirmk1s7eo9n3385um4fsf5477g4ulvk.apps.googleusercontent.com';  /* identificador público, no es un secreto */
 var LEGACY_YEAR = '2026';  /* los días guardados como MM-DD son de este año */
 var APPROVAL = { item: 'actualizar-cada-noche', active: true, title: 'Actualización nocturna activada', desc: 'Cada noche vuelvo a leer YouTube Studio y tus correos y dejo el panel al día. La próxima, a las 23:00.' };
 var MONTHS = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
@@ -603,7 +604,7 @@ var SCOPES = {
 };
 var G = {
   token: null, scope: '', expires: 0, mails: null, events: [], yt: null, ytError: '', status: 'local', at: null, timer: null, busy: false, again: false,
-  cfg: function () { return load('panel-google.v1', { client: '', use: { sync: true, mail: false, youtube: false, calendar: false } }); },
+  cfg: function () { var c = load('panel-google.v1', { use: { sync: true, mail: true, youtube: true, calendar: true } }); c.client = c.client || GOOGLE_CLIENT; return c; },
   has: function (mod) { return !!this.token && Date.now() < this.expires && this.cfg().use[mod] && SCOPES[mod].slice(0, mod === 'youtube' ? 2 : 1).every(function (s) { return G.scope.indexOf(s) > -1; }); },
   restore: function () { try { var t = JSON.parse(sessionStorage.getItem('panel-gtoken')); if (t && t.expires > Date.now()) { this.token = t.token; this.scope = t.scope; this.expires = t.expires; this.refresh(); } } catch (e) {} this.status = this.token ? this.status : this.cfg().client ? 'expired' : 'local'; },
   loadLib: function () {
@@ -754,7 +755,7 @@ function syncText() {
   if (G.status === 'ok') return ['ok', 'Sincronizado ' + pad(G.at.getHours()) + ':' + pad(G.at.getMinutes())];
   if (G.status === 'offline') return ['err', 'Sin conexión'];
   if (G.status === 'error') return ['err', 'Error al sincronizar'];
-  if (G.status === 'expired') return ['err', 'Reconectar Google'];
+  if (G.status === 'expired') return ['err', 'Conectar Google'];
   return ['', 'Solo en este dispositivo'];
 }
 function paintSync() { var t = syncText(), b = $('sync'); b.className = 'sync ' + t[0]; b.lastChild.textContent = t[1]; b.setAttribute('aria-label', t[1]); b.title = G.status === 'error' ? G.error : t[1]; }
@@ -1033,6 +1034,7 @@ async function unlock(pass) {
   $('lock').classList.remove('on'); $('lockpass').value = '';
   loadHabits();
   G.restore();
+  G.loadLib().catch(function () {});  /* así la ventana de Google se abre al primer toque */
   render();
 }
 
