@@ -241,7 +241,7 @@ dialog::backdrop{background:rgba(3,5,4,.6);backdrop-filter:blur(6px)}
 var DATA = null;
 var TEST = /(^|[?&])prueba=1/.test(location.search);
 var THEME_KEY = 'panel-theme', HABIT_KEY = 'panel-habits.v2';           /* claves originales: no cambiar */
-var META_KEY = 'panel-sync-meta.v1', TASK_KEY = 'panel-tasks.v1', EVENT_KEY = 'panel-events.v1', FLAG_KEY = 'panel-mail-flags.v1';
+var META_KEY = 'panel-sync-meta.v1', TASK_KEY = 'panel-tasks.v1', EVENT_KEY = 'panel-events.v1', FLAG_KEY = 'panel-mail-flags.v1', NOTE_KEY = 'panel-notes.v1';
 var GOOGLE_CLIENT = '16127537544-eirmk1s7eo9n3385um4fsf5477g4ulvk.apps.googleusercontent.com';  /* identificador público, no es un secreto */
 var LEGACY_YEAR = '2026';  /* los días guardados como MM-DD son de este año */
 var APPROVAL = { item: 'actualizar-cada-noche', active: true, title: 'Actualización nocturna activada', desc: 'Cada noche vuelvo a leer YouTube Studio y tus correos y dejo el panel al día. La próxima, a las 23:00.' };
@@ -277,13 +277,14 @@ var ICONS = {
   user:'<circle cx="12" cy="9" r="3.5"/><path d="M5 20c1.2-3.6 4-5 7-5s5.8 1.4 7 5"/>',
   side:'<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M9.5 4.5v15"/>',
   more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
+  notes:'<path d="M6 3.5h9l4 4V19a1.5 1.5 0 0 1-1.500 1.500h-11.500A1.5 1.5 0 0 1 4.500 19V5A1.5 1.5 0 0 1 6 3.500zM8 11h8M8 15h6"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
   star:'<path d="M12 4l2.4 5 5.4.7-4 3.7 1 5.4-4.8-2.7-4.8 2.7 1-5.4-4-3.7 5.4-.7z"/>'
 };
 function icon(n) { return '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + ICONS[n] + '</svg>'; }
 var TICK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
-var NAV = [['home','Inicio'],['youtube','YouTube'],['mail','Correos'],['habits','Hábitos'],['tasks','Tareas'],['calendar','Calendario'],['settings','Ajustes']];
-var VIEW_IDS = { home:'inicio', youtube:'youtube', mail:'correos', habits:'habitos', tasks:'tareas', calendar:'calendario', settings:'ajustes' };
+var NAV = [['home','Inicio'],['youtube','YouTube'],['mail','Correos'],['habits','Hábitos'],['tasks','Tareas'],['calendar','Calendario'],['notes','Notas'],['settings','Ajustes']];
+var VIEW_IDS = { home:'inicio', youtube:'youtube', mail:'correos', habits:'habitos', tasks:'tareas', calendar:'calendario', notes:'notas', settings:'ajustes' };
 
 var UI = { view: 'inicio', popped: null, video: null, mailFilter: 'todos', taskSort: 'due', taskDone: false, period: 28, calMonth: today().slice(0, 7), calDay: today(), year: new Date().getFullYear() };
 
@@ -432,6 +433,20 @@ function editEvent(id) {
     '<div class="foot">' + (id ? '<button type="button" class="btn" data-act="evdel" data-id="' + esc(id) + '" style="margin-right:auto">Eliminar</button>' : '') + '<button type="button" class="btn" data-act="close">Cancelar</button><button class="btn pri">Guardar</button></div></form>');
 }
 
+/* ---------- notas ---------- */
+function notes() { return load(NOTE_KEY, []).filter(function (n) { return !n.deleted; }).sort(function (a, b) { return b.updated - a.updated; }); }
+function lit(s) { return esc(String(s == null ? '' : s).replace(/&/g, '&amp;')); }  /* las notas se ven tal cual se escriben */
+function noteRow(n) {
+  return '<button class="row" style="width:100%;text-align:left" data-act="noteedit" data-id="' + esc(n.id) + '"><span class="grow"><span class="ell">' + lit(n.title) + '</span><span class="small muted ell">' + lit(n.text) + '</span></span><span class="small muted">' + nice(iso(new Date(n.updated))) + '</span></button>';
+}
+function editNote(id) {
+  var n = notes().find(function (x) { return x.id === id; }) || { id: uid(), title: '', text: '' };
+  openDlg('<form data-form="note" data-id="' + esc(n.id) + '"><h2 style="margin-bottom:12px">' + (id ? 'Editar nota' : 'Nueva nota') + '</h2>' +
+    '<label class="f">Título<input type="text" name="title" required maxlength="200" value="' + lit(n.title) + '"></label>' +
+    '<label class="f">Nota<textarea name="text" style="min-height:220px">' + lit(n.text) + '</textarea></label>' +
+    '<div class="foot">' + (id ? '<button type="button" class="btn" data-act="notedel" data-id="' + esc(id) + '" style="margin-right:auto">Eliminar</button>' : '') + '<button type="button" class="btn" data-act="close">Cancelar</button><button class="btn pri">Guardar</button></div></form>');
+}
+
 /* ---------- correo ---------- */
 function mails() {
   var flags = load(FLAG_KEY, {});
@@ -565,7 +580,7 @@ function exportState() {
   var meta = load(META_KEY, {}), h = {};
   Object.keys(hstate).forEach(function (id) { (hstate[id] || []).forEach(function (k) { var key = id + '|' + keyDay(k); h[key] = [1, meta[key] ? meta[key][1] : 0]; }); });
   Object.keys(meta).forEach(function (key) { if (!meta[key][0] && !h[key]) h[key] = meta[key]; });
-  return { app: 'workspacenil', v: 1, habits: h, tasks: load(TASK_KEY, []), events: load(EVENT_KEY, []), flags: load(FLAG_KEY, {}) };
+  return { app: 'workspacenil', v: 1, habits: h, tasks: load(TASK_KEY, []), events: load(EVENT_KEY, []), notes: load(NOTE_KEY, []), flags: load(FLAG_KEY, {}) };
 }
 function mergeState(a, b) {
   var habitsOut = Object.assign({}, a.habits);
@@ -580,7 +595,7 @@ function mergeState(a, b) {
   }
   var flags = Object.assign({}, a.flags);
   Object.keys(b.flags || {}).forEach(function (k) { if (!flags[k] || (b.flags[k].updated || 0) > (flags[k].updated || 0)) flags[k] = b.flags[k]; });
-  return { app: 'workspacenil', v: 1, habits: habitsOut, tasks: byId(a.tasks, b.tasks), events: byId(a.events, b.events), flags: flags };
+  return { app: 'workspacenil', v: 1, habits: habitsOut, tasks: byId(a.tasks, b.tasks), events: byId(a.events, b.events), notes: byId(a.notes, b.notes), flags: flags };
 }
 function applyState(s) {
   var h = {}, meta = {};
@@ -592,11 +607,11 @@ function applyState(s) {
     if (v[0]) h[p[0]].push(dayKey(p[1]));
   });
   hstate = h;
-  save(HABIT_KEY, h); save(META_KEY, meta); save(TASK_KEY, s.tasks); save(EVENT_KEY, s.events); save(FLAG_KEY, s.flags);
+  save(HABIT_KEY, h); save(META_KEY, meta); save(TASK_KEY, s.tasks); save(EVENT_KEY, s.events); save(NOTE_KEY, s.notes || []); save(FLAG_KEY, s.flags);
 }
 
 /* ---------- Google (opcional, apagado hasta configurarlo) ---------- */
-var ACCOUNTS = { main: ['sync', 'mail', 'calendar'], yt: ['youtube'] };
+var ACCOUNTS = { store: ['sync'], main: ['mail', 'calendar'], yt: ['youtube'] };
 var SCOPES = {
   sync: ['https://www.googleapis.com/auth/drive.appdata'],
   mail: ['https://www.googleapis.com/auth/gmail.modify'],
@@ -606,19 +621,19 @@ var SCOPES = {
 var G = {
   tok: {}, mails: null, events: [], yt: null, ytError: '', status: 'local', at: null, timer: null, busy: false, again: false,
   cfg: function () { var c = load('panel-google.v1', { use: { sync: true, mail: true, youtube: true, calendar: true } }); c.client = c.client || GOOGLE_CLIENT; return c; },
-  /* dos cuentas: «main» (correo, agenda, sincronización) y «yt» (solo el canal) */
+  /* tres cuentas: «store» (guardar y sincronizar), «main» (correo y agenda) y «yt» (solo el canal) */
   live: function (acc) { var t = this.tok[acc]; return !!t && Date.now() < t.expires; },
   keep: function () { try { sessionStorage.setItem('panel-gtoken.v2', JSON.stringify(this.tok)); } catch (e) {} },
   has: function (mod) {
-    var acc = mod === 'youtube' ? 'yt' : 'main';
+    var acc = mod === 'youtube' ? 'yt' : mod === 'sync' ? 'store' : 'main';
     if (!this.live(acc) || !this.cfg().use[mod]) return false;
     var scope = this.tok[acc].scope;
     return SCOPES[mod].slice(0, mod === 'youtube' ? 2 : 1).every(function (s) { return scope.indexOf(s) > -1; });
   },
   restore: function () {
     try { this.tok = JSON.parse(sessionStorage.getItem('panel-gtoken.v2')) || {}; } catch (e) { this.tok = {}; }
-    this.status = this.live('main') ? this.status : this.cfg().client ? 'expired' : 'local';
-    if (this.live('main') || this.live('yt')) this.refresh();
+    this.status = this.live('store') ? this.status : this.cfg().client ? 'expired' : 'local';
+    if (this.live('store') || this.live('main') || this.live('yt')) this.refresh();
   },
   loadLib: function () {
     return new Promise(function (ok, ko) {
@@ -631,7 +646,7 @@ var G = {
     if (!c.client) return toast('Primero pega tu ID de cliente de Google.');
     ACCOUNTS[acc].forEach(function (k) { if (c.use[k]) scopes = scopes.concat(SCOPES[k]); });
     if (!scopes.length) return toast('Marca al menos un servicio de esa cuenta.');
-    var hint = acc === 'main' ? store('panel-google-hint') : null;  /* solo se guarda en este dispositivo */
+    var hint = acc === 'yt' ? null : store('panel-google-hint-' + acc);  /* solo se guarda en este dispositivo */
     try {
       await this.loadLib();
       google.accounts.oauth2.initTokenClient({ client_id: c.client, scope: scopes.join(' '), include_granted_scopes: false, login_hint: hint || undefined, prompt: hint ? '' : 'select_account', callback: async function (r) {
@@ -639,14 +654,15 @@ var G = {
         G.tok[acc] = { token: r.access_token, scope: r.scope, expires: Date.now() + (r.expires_in - 60) * 1000 };
         G.keep();
         await G.refresh();
-        if (acc === 'main' && G.has('mail')) G.api(G.gm + 'profile').then(function (p) { store('panel-google-hint', p.emailAddress); }).catch(function () {});
+        if (acc === 'main' && G.has('mail')) G.api(G.gm + 'profile').then(function (p) { store('panel-google-hint-main', p.emailAddress); }).catch(function () {});
+        if (acc === 'store' && G.has('sync')) G.api('https://www.googleapis.com/drive/v3/about?fields=user(emailAddress)').then(function (a) { store('panel-google-hint-store', a.user.emailAddress); }).catch(function () {});
       }, error_callback: function () { toast('No se ha completado el acceso.'); } }).requestAccessToken();
     } catch (e) { toast(e.message); }
   },
-  disconnect: function () { this.tok = {}; this.mails = null; this.events = []; this.yt = null; this.ytError = ''; this.status = 'expired'; try { sessionStorage.removeItem('panel-gtoken.v2'); localStorage.removeItem('panel-google-hint'); } catch (e) {} render(); },
+  disconnect: function () { this.tok = {}; this.mails = null; this.events = []; this.yt = null; this.ytError = ''; this.status = 'expired'; try { sessionStorage.removeItem('panel-gtoken.v2'); localStorage.removeItem('panel-google-hint-main'); localStorage.removeItem('panel-google-hint-store'); } catch (e) {} render(); },
   api: async function (url, opt) {
-    var acc = /youtube/.test(url.split('?')[0]) ? 'yt' : 'main';
-    var lost = function () { if (acc === 'main') { G.status = 'expired'; paintSync(); } };
+    var path = url.split('?')[0], acc = /youtube/.test(path) ? 'yt' : /\/drive\//.test(path) ? 'store' : 'main';
+    var lost = function () { if (acc === 'store') { G.status = 'expired'; paintSync(); } };
     if (!this.live(acc)) { lost(); throw new Error('La sesión ha caducado. Vuelve a conectar en Ajustes.'); }
     opt = opt || {};
     var r = await fetch(url, Object.assign({}, opt, { headers: Object.assign({ Authorization: 'Bearer ' + this.tok[acc].token }, opt.headers) }));
@@ -820,6 +836,12 @@ var VIEWS = {
       card('s8', '', '', yearHeat()) +
       card('s4', 'Por hábito · 28 días', '', habits().map(function (h) { var p = pct(days.filter(function (d) { return isDone(h, d); }).length, 28); return '<div style="margin-bottom:11px"><div style="display:flex;justify-content:space-between" class="small"><span class="muted">' + esc(h.name) + '</span><b>' + p + ' %</b></div><div class="progress"><span data-w="' + p + '"></span></div></div>'; }).join('')) + '</div>';
   },
+  notas: function () {
+    var list = notes();
+    return '<div class="grid">' + card('s12', 'Notas', '<button class="btn pri" data-act="noteedit">Nueva nota</button>',
+      (list.length ? list.map(noteRow).join('') : '<p class="empty">Todavía no tienes notas.</p>') +
+      (G.has('sync') ? '' : '<p class="note">Conecta la cuenta de guardado en Ajustes para que las notas lleguen a tus otros dispositivos.</p>')) + '</div>';
+  },
   tareas: function () {
     var all = tasks().sort(sortTasks), list = all.filter(function (t) { return !!t.done === UI.taskDone; });
     return '<div class="grid">' + card('s8', 'Tareas', '<div class="seg"><button data-act="tdone" data-d="0" class="' + (UI.taskDone ? '' : 'on') + '">Pendientes ' + all.filter(function (t) { return !t.done; }).length + '</button><button data-act="tdone" data-d="1" class="' + (UI.taskDone ? 'on' : '') + '">Completadas</button></div>' +
@@ -841,18 +863,18 @@ var VIEWS = {
   },
   ajustes: function () {
     var c = G.cfg(), cur = document.documentElement.dataset.theme;
-    var L = { sync: 'Sincronizar hábitos, tareas y agenda (Drive, carpeta privada de la app)', mail: 'Gmail: leer, responder, enviar y archivar', youtube: 'YouTube: estadísticas e ingresos', calendar: 'Calendar: ver tus eventos' };
+    var L = { sync: 'Guardar y sincronizar notas, hábitos, tareas y agenda (Drive, carpeta privada de la app)', mail: 'Gmail: leer, responder, enviar y archivar', youtube: 'YouTube: estadísticas e ingresos', calendar: 'Calendar: ver tus eventos' };
     var box = function (k) { return '<label class="row" style="cursor:pointer"><input type="checkbox" data-change="use" data-k="' + k + '"' + (c.use[k] ? ' checked' : '') + '><span class="grow small">' + L[k] + '</span></label>'; };
     var account = function (acc, title, label) {
       return '<div class="ch" style="margin:10px 0 2px"><h2>' + title + '</h2><span class="chip' + (G.live(acc) ? ' hot' : '') + '">' + (G.live(acc) ? 'Conectada' : 'Sin conectar') + '</span></div>' +
         ACCOUNTS[acc].map(box).join('') + '<div class="acts"><button class="btn pri" data-act="gconnect" data-acc="' + acc + '">' + label + '</button></div>';
     };
     return '<div class="grid">' + card('s7', 'Conexión con Google', '<span class="chip">' + esc(syncText()[1]) + '</span>',
-      account('main', 'Cuenta principal', 'Conectar correo y agenda') + account('yt', 'Cuenta del canal', 'Conectar YouTube') +
-      '<div class="acts"><button class="btn" data-act="gsync"' + (G.has('sync') ? '' : ' disabled') + '>Sincronizar ahora</button><button class="btn" data-act="gout"' + (G.live('main') || G.live('yt') ? '' : ' disabled') + '>Desconectar</button></div>' +
-      '<p class="note">Usa la misma cuenta principal en todos los dispositivos para que se sincronicen. El acceso de Google dura una hora; después hay que pulsar Conectar otra vez.</p>' +
+      account('store', 'Cuenta de guardado', 'Conectar guardado') + account('main', 'Cuenta de correo', 'Conectar correo y agenda') + account('yt', 'Cuenta del canal', 'Conectar YouTube') +
+      '<div class="acts"><button class="btn" data-act="gsync"' + (G.has('sync') ? '' : ' disabled') + '>Sincronizar ahora</button><button class="btn" data-act="gout"' + (G.live('store') || G.live('main') || G.live('yt') ? '' : ' disabled') + '>Desconectar</button></div>' +
+      '<p class="note">Usa la misma cuenta de guardado en todos los dispositivos para que se sincronicen. El acceso de Google dura una hora; después hay que pulsar Conectar otra vez.</p>' +
       '<details class="small muted" style="margin-top:8px"><summary>Avanzado</summary><label class="f" style="margin-top:8px">ID de cliente OAuth (no es una contraseña)<input type="text" data-change="client" value="' + esc(c.client) + '" autocomplete="off" spellcheck="false"></label></details>') +
-      card('s5', 'Datos', '', '<p class="small muted">YouTube y correo leídos el ' + esc(DATA.checked) + '.</p><p class="small muted" style="margin-top:6px">Puedes pasar hábitos, tareas y agenda entre dispositivos con una copia. Importar combina, no borra.</p>' +
+      card('s5', 'Datos', '', '<p class="small muted">YouTube y correo leídos el ' + esc(DATA.checked) + '.</p><p class="small muted" style="margin-top:6px">Puedes pasar notas, hábitos, tareas y agenda entre dispositivos con una copia. Importar combina, no borra.</p>' +
         '<div class="acts"><button class="btn" data-act="export">Exportar copia</button><label class="btn">Importar copia<input type="file" accept=".json,application/json" data-change="import" hidden></label></div>') +
       card('s12', 'Estilo', '', '<div class="themes">' + THEMES.map(function (t) { return '<button class="theme' + (t[0] === cur ? ' on' : '') + '" data-act="theme" data-t="' + t[0] + '" aria-pressed="' + (t[0] === cur) + '"><span class="sw">' + t[2].map(function (x) { return '<i style="background:' + x + '"></i>'; }).join('') + '</span>' + t[1] + '</button>'; }).join('') + '</div>') + '</div>';
   }
@@ -940,6 +962,7 @@ function searchDlg() {
       events().forEach(function (e) { add('Evento', e.title, 'calendario'); });
       (DATA.videos || []).forEach(function (v) { add('Vídeo', v.t, 'youtube'); });
       habits().forEach(function (h) { add('Hábito', h.name, 'habitos'); });
+      notes().forEach(function (n) { add('Nota', n.title + ' · ' + n.text.slice(0, 80), 'notas'); });
     }
     $('qres').innerHTML = q ? out.slice(0, 12).join('') || '<p class="empty">Sin resultados.</p>' : '';
   });
@@ -950,13 +973,15 @@ var ACT = {
   go: function (b) { setView(b.dataset.v); },
   collapse: function () { document.body.classList.toggle('mini'); store('panel-side', document.body.classList.contains('mini') ? '1' : '0'); },
   search: searchDlg,
-  more: function () { openDlg('<h2 style="margin-bottom:8px">Más</h2>' + [['youtube','youtube','YouTube'],['calendar','calendario','Calendario'],['settings','ajustes','Ajustes'],['search',null,'Buscar']].map(function (n) { return '<button class="row" style="width:100%;min-height:50px" data-act="' + (n[1] ? 'go" data-v="' + n[1] : 'search') + '">' + icon(n[0]) + n[2] + '</button>'; }).join('')); },
+  more: function () { openDlg('<h2 style="margin-bottom:8px">Más</h2>' + [['youtube','youtube','YouTube'],['calendar','calendario','Calendario'],['notes','notas','Notas'],['settings','ajustes','Ajustes'],['search',null,'Buscar']].map(function (n) { return '<button class="row" style="width:100%;min-height:50px" data-act="' + (n[1] ? 'go" data-v="' + n[1] : 'search') + '">' + icon(n[0]) + n[2] + '</button>'; }).join('')); },
   notifs: function () { var n = notifs(); openDlg('<h2 style="margin-bottom:8px">Notificaciones</h2>' + (n.length ? n.map(function (x) { return '<button class="row" style="width:100%;text-align:left" data-act="go" data-v="' + x[0] + '">' + esc(x[1]) + '</button>'; }).join('') : '<p class="empty">Todo al día.</p>')); },
   close: closeDlg,
   habit: function (b) { toggleHabit(b.dataset.id); },
   year: function (b) { UI.year += +b.dataset.d; render(); },
   video: function (b) { UI.video = +b.dataset.i; render(); },
   period: function (b) { UI.period = +b.dataset.p; render(); if (G.has('youtube')) G.loadYt().then(render); },
+  noteedit: function (b) { editNote(b.dataset.id); },
+  notedel: async function (b) { if (await confirmDlg('Eliminar nota', 'No se puede deshacer.', 'Eliminar')) { closeDlg(); putItem(NOTE_KEY, { id: b.dataset.id, deleted: true }); } },
   taskdone: function (b) { var t = load(TASK_KEY, []).find(function (x) { return x.id === b.dataset.id; }); if (t) { t.done = !t.done; UI.popped = t.id; putItem(TASK_KEY, t); } },
   taskedit: function (b) { editTask(b.dataset.id); },
   taskdel: async function (b) { if (await confirmDlg('Eliminar tarea', 'No se puede deshacer.', 'Eliminar')) { closeDlg(); putItem(TASK_KEY, { id: b.dataset.id, deleted: true }); } },
@@ -998,6 +1023,7 @@ var ACT = {
 async function withMail(b, what, val, msg) { var m = mails().find(function (x) { return x.id === b.dataset.id; }); if (!m) return; closeDlg(); await mailAction(m, what, val); toast(msg); }
 
 var FORMS = {
+  note: function (v, id) { closeDlg(); putItem(NOTE_KEY, { id: id, title: v.title.trim(), text: v.text }); toast(G.has('sync') ? 'Nota guardada. Sincronizando…' : 'Nota guardada en este dispositivo.'); },
   quicktask: function (v) { putItem(TASK_KEY, { id: uid(), title: v.title.trim(), due: '', priority: 2, cat: '', done: false }); var i = $('view').querySelector('form[data-form="quicktask"] input'); if (i) { i.value = ''; i.focus(); } },
   task: function (v, id) { var old = tasks().find(function (x) { return x.id === id; }); closeDlg(); putItem(TASK_KEY, { id: id, title: v.title.trim(), due: v.due, priority: +v.priority, cat: v.cat.trim(), done: old ? old.done : false }); },
   event: function (v, id) { closeDlg(); UI.calDay = v.date; UI.calMonth = v.date.slice(0, 7); putItem(EVENT_KEY, { id: id, title: v.title.trim(), date: v.date, time: v.time, place: v.place.trim() }); },
@@ -1082,7 +1108,7 @@ async function unlock(pass) {
   document.addEventListener('keydown', function (e) { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && DATA) { e.preventDefault(); searchDlg(); } });
   window.addEventListener('storage', function () { if (DATA) { loadHabits(); render(); } });
   window.addEventListener('online', function () { G.syncNow(); });
-  window.addEventListener('offline', function () { if (G.live('main')) { G.status = 'offline'; paintSync(); } });
+  window.addEventListener('offline', function () { if (G.live('store')) { G.status = 'offline'; paintSync(); } });
   document.addEventListener('visibilitychange', function () { if (DATA && !document.hidden) { if (!$('dlg').open && !typing()) render(); G.syncNow(); } });
   var day = today();
   setInterval(function () { if (!DATA) return; if (today() !== day) { day = today(); render(); } tick(); }, 15000);
