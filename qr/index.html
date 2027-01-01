@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>QR</title>
+<p id="m">Obrint…</p>
+<script>
+(async () => {
+  const count = fetch('https://abacus.jasoncameron.dev/hit/qr-8fk2m7xq/scans', {keepalive: true}).catch(() => {});
+  try {
+    const {url} = await (await fetch('desti.json?t=' + Date.now(), {cache: 'no-store'})).json();
+    if (!/^https?:\/\//i.test(url)) throw 0;
+    await Promise.race([count, new Promise(r => setTimeout(r, 1500))]);
+    location.replace(url);
+  } catch { document.getElementById('m').textContent = 'No s’ha pogut obrir l’enllaç.'; }
+})();
+</script>

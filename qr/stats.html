@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><title>Escanejos</title>
+<body style="font:20px system-ui;text-align:center;padding:40px">
+<h1 id="n" style="font-size:96px;margin:0">…</h1><p>escanejos</p><p id="d"></p>
+<script>
+fetch('https://abacus.jasoncameron.dev/get/qr-8fk2m7xq/scans', {cache: 'no-store'})
+  .then(r => r.status === 404 ? {value: 0} : r.ok ? r.json() : Promise.reject())
+  .then(j => n.textContent = j.value).catch(() => n.textContent = '?');
+fetch('desti.json?t=' + Date.now()).then(r => r.json()).then(j => d.textContent = 'Destí actual: ' + j.url);
+</script>
